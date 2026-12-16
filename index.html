@@ -997,7 +997,9 @@ function renderYear(){ const ys=dataYears(); if(!VIEW_Y||!ys.includes(VIEW_Y)) V
  document.getElementById('yearLabel').innerHTML=`<select onchange="VIEW_Y=+this.value;renderYear()" style="font-size:13px;padding:2px 4px">${ys.map(v=>`<option value="${v}"${v===y?' selected':''}>${v}년</option>`).join('')}</select> · 매월 첫째 주 · B동/C동`;
  const K=kstNow();
  let doneB=0,doneC=0,openB=0,openC=0,nGen=0;
- const real=DB.issues.filter(x=>!x.auto), iss=real.length, fin=real.filter(x=>x.status==='재확인완료').length, autoIss=DB.issues.length-iss;
+ /* 지적 건수는 선택한 연도의 점검월 기준으로 집계 */
+ const yIss=DB.issues.filter(x=>String(x.month||'').startsWith(y+'-'));
+ const real=yIss.filter(x=>!x.auto), iss=real.length, fin=real.filter(x=>x.status==='재확인완료').length, autoIss=yIss.length-iss;
  let h2='<tr><th rowspan="2">월</th><th colspan="3" style="background:#dfe9f8">B동</th><th colspan="3" style="background:#e8f2e6">C동</th><th rowspan="2">지적</th></tr>';
  h2+='<tr><th style="background:#dfe9f8">점검일/점검자</th><th style="background:#dfe9f8">완료</th><th style="background:#dfe9f8">관리자</th><th style="background:#e8f2e6">점검일/점검자</th><th style="background:#e8f2e6">완료</th><th style="background:#e8f2e6">관리자</th></tr>';
  for(let m=1;m<=12;m++){ const mk=`${y}-${String(m).padStart(2,'0')}`;
@@ -1019,7 +1021,7 @@ function renderYear(){ const ys=dataYears(); if(!VIEW_Y||!ys.includes(VIEW_Y)) V
   <div class="kpi"><div class="k">B동 완료</div><div class="v" style="color:var(--ok)">${doneB} / 12</div></div>
   <div class="kpi"><div class="k">C동 완료</div><div class="v" style="color:var(--ok)">${doneC} / 12</div></div>
   <div class="kpi"><div class="k">미실시(경과)</div><div class="v" style="color:${(openB+openC)?'var(--bad)':'var(--ok)'}">B ${openB} · C ${openC}</div></div>
-  <div class="kpi"><div class="k">지적 누계 / 종결</div><div class="v" style="color:var(--warn)">${iss}건 / <span style="color:var(--ok)">${fin}건</span></div></div>
+  <div class="kpi"><div class="k">${y}년 지적 / 종결</div><div class="v" style="color:var(--warn)">${iss}건 / <span style="color:var(--ok)">${fin}건</span></div></div>
   ${nGen||autoIss?`<div class="kpi"><div class="k">전산 생성 (실점검 아님)</div><div class="v" style="color:var(--bad)">점검 ${nGen} · 지적 ${autoIss}</div></div>`:''}`; }
 
 /* ============ 설정 ============ */
