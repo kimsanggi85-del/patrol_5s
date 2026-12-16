@@ -608,6 +608,7 @@ td.l{text-align:left}
     <div class="card">
       <h2>지적사항 · 조치결과 관리 <span class="note">(차기 점검 시 재확인)</span></h2>
       <div class="row" style="margin-bottom:10px">
+        <label>연도 <select id="fIssueYear" onchange="ISSUE_Y=+this.value;renderIssues()"></select></label>
         <label>상태 <select id="fIssue" onchange="renderIssues()">
           <option value="">전체</option><option>미조치</option><option>조치완료</option><option>재확인완료</option>
         </select></label>
@@ -971,21 +972,29 @@ function managerSign(){ const r=mrec();
  r.mgrAt=new Date().toLocaleDateString('ko-KR',{timeZone:TZ}); persist(); refreshDone(); toast('관리자 확인 완료'); }
 
 /* ============ 지적사항 ============ */
+/* 연도별 조회 — 점검월 기준. 올해(DB.year)를 볼 때는 지난해 미종결(미조치·조치완료) 지적도 '이월'로 함께 표시 */
+var ISSUE_Y=null;
 function renderIssues(){ const f=document.getElementById('fIssue').value;
- const rows=DB.issues.filter(x=>(x.bldg||'B동')===CUR_B).filter(x=>!f||x.status===f)
+ const ys=[...new Set([...dataYears(),...DB.issues.map(x=>+String(x.month||'').slice(0,4)).filter(Boolean)])].sort((a,b)=>b-a);
+ if(!ISSUE_Y||!ys.includes(ISSUE_Y)) ISSUE_Y=DB.year;
+ const ysel=document.getElementById('fIssueYear');
+ if(ysel) ysel.innerHTML=ys.map(v=>`<option value="${v}"${v===ISSUE_Y?' selected':''}>${v}년</option>`).join('');
+ const yOf=x=>+String(x.month||'').slice(0,4);
+ const carry=x=>ISSUE_Y===DB.year&&yOf(x)<ISSUE_Y&&x.status!=='재확인완료';
+ const rows=DB.issues.filter(x=>(x.bldg||'B동')===CUR_B).filter(x=>yOf(x)===ISSUE_Y||carry(x)).filter(x=>!f||x.status===f)
    .sort((a,b)=>b.month.localeCompare(a.month));
  let h='<tr><th>동</th><th>월</th><th>구역</th><th>구분</th><th>항목</th><th class="l">지적내용</th><th class="l">조치결과</th><th>상태</th><th>차기 재확인</th></tr>';
  rows.forEach((x,i)=>{
   const pi=DB.issues.indexOf(x);
   const pill=x.status==='재확인완료'?'p-ok':(x.status==='조치완료'?'p-warn':'p-bad');
   const ag=x.auto?`<br><span class="pill p-bad" title="실제 점검 지적이 아니라 문구 목록에서 자동 생성된 항목">전산 자동생성 · 실제 지적 아님</span>`:'';
-  h+=`<tr${x.auto?' style="opacity:.6"':''}><td>${x.bldg||'B동'}</td><td>${x.month.slice(5)}월</td><td>${x.area}</td><td>${x.grp}</td><td>${x.item}</td>
+  h+=`<tr${x.auto?' style="opacity:.6"':''}><td>${x.bldg||'B동'}</td><td>${yOf(x)!==ISSUE_Y?`<span class="pill p-warn" title="지난해 미종결 지적 — 올해로 이월">${String(yOf(x)).slice(2)}년 이월</span><br>`:''}${x.month.slice(5)}월</td><td>${x.area}</td><td>${x.grp}</td><td>${x.item}</td>
     <td class="l">${x.text}${ag}</td>
     <td class="l"><textarea onchange="issueAct(${pi},this.value)" placeholder="조치내용 입력">${x.action||''}</textarea></td>
     <td><span class="pill ${pill}">${x.status}</span></td>
     <td>${x.status==='조치완료'?`<button class="btn-ok" style="padding:5px 10px;font-size:12px" onclick="issueRecheck(${pi})">재확인 완료</button>`:(x.recheck?x.recheck:'-')}</td></tr>`;
  });
- if(!rows.length) h+='<tr><td colspan="9" style="color:var(--mut);padding:18px">지적사항이 없습니다</td></tr>';
+ if(!rows.length) h+=`<tr><td colspan="9" style="color:var(--mut);padding:18px">${ISSUE_Y}년 지적사항이 없습니다</td></tr>`;
  document.getElementById('tblIssues').innerHTML=h; }
 function issueAct(i,v){ const x=DB.issues[i]; x.action=v.trim();
  x.status=v.trim()?'조치완료':'미조치'; persist(); renderIssues(); }
