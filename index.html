@@ -622,7 +622,8 @@ td.l{text-align:left}
   <div id="v-year" class="hide">
     <div class="kpis" id="yearKpis"></div>
     <div class="card">
-      <h2>연간 점검 현황판 <span class="note" id="yearLabel"></span></h2>
+      <h2>연간 점검 현황판 <span class="note" id="yearLabel"></span>
+        <button class="btn-g" style="float:right;padding:5px 12px;font-size:13px" onclick="openYearReport()">📄 연간 보고서 (PDF)</button></h2>
       <div class="scrollx"><table id="tblYear"></table></div>
       <div class="note">매월 첫째 주 점검 기준. 점검일·점검자·관리자 확인이 모두 기록되어야 완료입니다.</div>
     </div>
@@ -1034,6 +1035,78 @@ function renderYear(){ const ys=dataYears(); if(!VIEW_Y||!ys.includes(VIEW_Y)) V
   <div class="kpi"><div class="k">미실시(경과)</div><div class="v" style="color:${(openB+openC)?'var(--bad)':'var(--ok)'}">B ${openB} · C ${openC}</div></div>
   <div class="kpi"><div class="k">${y}년 지적 / 종결</div><div class="v" style="color:var(--warn)">${iss}건 / <span style="color:var(--ok)">${fin}건</span></div></div>
   ${nGen||autoIss?`<div class="kpi"><div class="k">전산 생성 (실점검 아님)</div><div class="v" style="color:var(--bad)">점검 ${nGen} · 지적 ${autoIss}</div></div>`:''}`; }
+
+/* ============ 연간 보고서 (인쇄 → PDF 1개) ============
+   선택 연도의 연간 요약 + 월별 B동·C동 체크시트 + 지적사항을 한 문서로 묶음.
+   전산 생성(auto/seed) 기록은 "실점검 아님"으로 그대로 표시 (증빙 왜곡 방지) */
+function openYearReport(){
+ const y=VIEW_Y||DB.year, K=kstNow();
+ const E=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const bl=Object.keys(DB.bldgAreas||{'B동':[],'C동':[]});
+ const COLS=[['3정','정위치'],['3정','정품'],['3정','정량'],['5S','정리'],['5S','정돈'],['5S','청소'],['5S','청결'],['5S','습관화']];
+ const st=(b,mk)=>{ const k=b+'|'+mk, r=DB.months[k], g=genOf(k,r);
+   const past=(+mk.slice(0,4)<K.y)||(+mk.slice(0,4)===K.y&&+mk.slice(5)<=K.m);
+   if(g) return {t:g==='auto'?'전산 자동생성<br>(실점검 아님)':'전산 소급생성<br>(실점검 근거 없음)',c:'gen',r};
+   if(r&&r.done) return {t:'완료',c:'ok',r};
+   return {t:past?'미실시':'예정',c:past?'bad':'mut',r}; };
+ const MK=Array.from({length:12},(_,i)=>`${y}-${String(i+1).padStart(2,'0')}`);
+ let nDone=0,nGen=0,miss=[];
+ MK.forEach(mk=>bl.forEach(b=>{ const s=st(b,mk); if(s.c==='ok')nDone++; else if(s.c==='gen'){nGen++;miss.push(b+' '+(+mk.slice(5))+'월(전산생성)');} else miss.push(b+' '+(+mk.slice(5))+'월'+(s.c==='mut'?'(예정)':'')); }));
+ const total=MK.length*bl.length;
+ if(miss.length && !confirm(`${y}년 ${total}건 중 실점검 완료 ${nDone}건입니다.\n미완료·전산생성 ${miss.length}건: ${miss.slice(0,8).join(', ')}${miss.length>8?' 외':''}\n\n그대로 표시해서 보고서를 만들까요?`)) return;
+ const yIss=DB.issues.filter(x=>String(x.month||'').startsWith(y+'-')).sort((a,b)=>String(a.month).localeCompare(String(b.month))||String(a.bldg||'').localeCompare(String(b.bldg||'')));
+ const real=yIss.filter(x=>!x.auto);
+ // 1) 연간 요약
+ let sum=`<table class="t"><tr><th rowspan="2">월</th>${bl.map(b=>`<th colspan="4">${E(b)}</th>`).join('')}<th rowspan="2">지적</th></tr><tr>${bl.map(()=>'<th>점검일</th><th>점검자</th><th>관리자 확인</th><th>상태</th>').join('')}</tr>`;
+ MK.forEach(mk=>{ sum+=`<tr><td><b>${+mk.slice(5)}월</b></td>`+bl.map(b=>{ const s=st(b,mk), r=s.r||{};
+   return `<td class="nw">${E(r.date||'-')}</td><td class="nw">${E(r.inspector||'-')}</td><td>${E(s.c==='gen'?'전산 입력':(r.mgrAt?(r.manager||'')+' '+r.mgrAt:'-'))}</td><td class="${s.c}">${s.t}</td>`; }).join('')+`<td>${real.filter(x=>x.month===mk).length||'-'}</td></tr>`; });
+ sum+='</table>';
+ // 2) 월별 체크시트
+ let sheets='';
+ MK.forEach(mk=>{ let pg=`<section class="pg"><h2>${y}년 ${+mk.slice(5)}월 체크시트</h2>`;
+   bl.forEach(b=>{ const s=st(b,mk), r=s.r||{marks:{},notes:{}};
+     pg+=`<div class="bh"><b>${E(b)}</b> · 점검일 ${E(r.date||'-')} · 점검자 ${E(r.inspector||'-')} · 관리자 확인 ${E(s.c==='gen'?'전산 입력':(r.mgrAt?(r.manager||'')+' '+r.mgrAt:'-'))} · <span class="${s.c}">${s.t}</span></div>`;
+     if(!s.r||!Object.keys(r.marks||{}).length){ pg+=`<div class="empty">점검 기록 없음</div>`; return; }
+     pg+=`<table class="t m"><tr><th rowspan="2">장소</th><th colspan="3">3정</th><th colspan="5">5S</th></tr><tr>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr>`;
+     const xs=[];
+     areasOf(b).forEach(a=>{ pg+=`<tr><td class="l">${E(a)}</td>`+COLS.map(([g,n])=>{ const id=`${a}|${g}|${n}`, v=(r.marks||{})[id]||'';
+       if(v==='X') xs.push({a,n,t:(r.notes||{})[id]||''});
+       return `<td class="${v==='X'?'bad':v==='△'?'warn':''}">${E(v||'-')}</td>`; }).join('')+'</tr>'; });
+     pg+='</table>';
+     if(xs.length) pg+='<ul class="xs">'+xs.map(x=>`<li>X · ${E(x.a)} / ${E(x.n)} : ${E(x.t||'(지적내용 미입력)')}</li>`).join('')+'</ul>';
+   });
+   sheets+=pg+'</section>'; });
+ // 3) 지적사항·조치
+ const iRow=x=>`<tr><td>${E(x.month||'')}</td><td>${E(x.bldg||'B동')}</td><td class="l">${E(x.area||'')}</td><td>${E((x.grp||'')+' '+(x.item||''))}</td><td class="l">${E(x.text||'')}</td><td class="l">${E(x.action||'')}</td><td>${E(x.status||'미조치')}</td><td>${E(x.recheck||'')}</td></tr>`;
+ const iHead='<tr><th>점검월</th><th>동</th><th>장소</th><th>항목</th><th>지적내용</th><th>조치결과</th><th>상태</th><th>재확인</th></tr>';
+ let iss=`<table class="t">${iHead}${real.length?real.map(iRow).join(''):'<tr><td colspan="8">지적사항 없음</td></tr>'}</table>`;
+ if(yIss.length>real.length) iss+=`<h3>참고: 전산 자동생성 지적 ${yIss.length-real.length}건 (실제 지적 아님)</h3><table class="t g">${iHead}${yIss.filter(x=>x.auto).map(iRow).join('')}</table>`;
+ const done=nDone===total;
+ const title=`3정5S_월별현장점검_${y}년_연간보고서`;
+ const html=`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${title}</title><style>
+ @page{size:A4;margin:12mm}*{box-sizing:border-box}body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;color:#111;font-size:11px;margin:0}
+ .bar{position:sticky;top:0;background:#1e3a5f;color:#fff;padding:8px 14px;display:flex;gap:10px;align-items:center}.bar button{font-size:14px;padding:6px 14px;border:0;border-radius:6px;cursor:pointer}
+ .wrap{max-width:190mm;margin:0 auto;padding:10px}h1{font-size:20px;margin:6px 0 2px}h2{font-size:15px;margin:14px 0 6px;border-left:5px solid #1e3a5f;padding-left:8px}h3{font-size:12px;margin:12px 0 4px;color:#555}
+ .sub{color:#555;margin-bottom:8px}.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+ .sign{border-collapse:collapse}.sign td,.sign th{border:1px solid #333;width:22mm;text-align:center;padding:3px}.sign td{height:14mm}
+ .kp{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.kp div{border:1px solid #ccd;border-radius:6px;padding:6px 10px}.kp b{font-size:15px;display:block}
+ .t{border-collapse:collapse;width:100%;margin:4px 0 8px}.t th,.t td{border:1px solid #888;padding:3px 4px;text-align:center;vertical-align:middle}.t th{background:#eef2f7}.t td.l{text-align:left}
+ .m td{width:9%}.ok{color:#15803d;font-weight:700}.bad{color:#b91c1c;font-weight:700}.warn{color:#b45309;font-weight:700}.mut{color:#888}.gen{color:#b91c1c;background:#fdecec;font-weight:700}
+ .g td{color:#777}.nw{white-space:nowrap}.sm td.st{font-size:10px}.bh{margin:10px 0 2px;font-size:12px}.empty{color:#888;border:1px dashed #bbb;padding:8px;text-align:center}.xs{margin:2px 0 6px 16px;padding:0}
+ .stamp{padding:8px 10px;border-radius:6px;font-weight:700;margin:6px 0}.stamp.y{background:#e8f6ec;color:#15803d}.stamp.n{background:#fff4e5;color:#b45309}
+ section.pg{page-break-before:always}@media print{.bar{display:none}.wrap{padding:0}}
+ </style></head><body><div class="bar"><b>${title}</b><button onclick="print()">🖨 인쇄 / PDF 저장</button><span style="font-size:12px;opacity:.8">인쇄 창에서 대상: "PDF로 저장"</span></div><div class="wrap">
+ <div class="hd"><div><h1>3정5S 월별 현장점검 연간 보고서</h1><div class="sub">㈜태진다이텍 품질관리팀 · ${y}년 · 매월 첫째 주 점검 · TJ-MP-Q200 연계 · 작성일 ${K.y}-${String(K.m).padStart(2,'0')}-${String(K.d).padStart(2,'0')}</div></div>
+ <table class="sign"><tr><th>작성</th><th>검토</th><th>승인</th></tr><tr><td></td><td></td><td></td></tr></table></div>
+ <div class="stamp ${done?'y':'n'}">${done?`✔ ${y}년 점검 완료 — ${bl.map(b=>b+' 12/12').join(' · ')}`:`⚠ 미완료 포함 — 실점검 완료 ${nDone}/${total}건 · ${E(miss.join(', '))}`}</div>
+ <div class="kp">${bl.map(b=>`<div>${E(b)} 실점검 완료<b>${MK.filter(mk=>st(b,mk).c==='ok').length} / 12</b></div>`).join('')}<div>지적 / 종결<b>${real.length} / ${real.filter(x=>x.status==='재확인완료').length}</b></div>${nGen?`<div>전산 생성 (실점검 아님)<b style="color:#b91c1c">${nGen}건</b></div>`:''}</div>
+ <h2>1. 연간 점검 현황</h2>${sum}
+ <h2>2. 지적사항 및 조치</h2>${iss}
+ ${sheets}
+ </div></body></html>`;
+ const w=window.open('','_blank'); if(!w){ alert('팝업이 차단되었습니다. 팝업 허용 후 다시 눌러 주세요.'); return; }
+ w.document.open(); w.document.write(html); w.document.close();
+}
 
 /* ============ 설정 ============ */
 function renderAreas(){ const el=document.getElementById('areaList');
