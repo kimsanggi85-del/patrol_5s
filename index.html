@@ -121,6 +121,7 @@ td.l{text-align:left}
   <div class="tabs" style="margin-bottom:8px">
     <div class="tab bt act" data-b="B동" onclick="setBldg(&#39;B동&#39;)" style="border-radius:20px">🏭 B동</div>
     <div class="tab bt" data-b="C동" onclick="setBldg(&#39;C동&#39;)" style="border-radius:20px">🏭 C동</div>
+    <div class="tab bt" data-b="품질팀" onclick="setBldg(&#39;품질팀&#39;)" style="border-radius:20px" title="2027년 1월부터">🔬 품질팀</div>
   </div>
   <div class="tabs">
     <div class="tab act" data-t="check" onclick="tab(&#39;check&#39;)">📝 월별 점검</div>
@@ -804,6 +805,43 @@ const AREA_ITEMS={
    ["청결","바닥 누유·세척액 비산이 없는가"],
    ["습관화","보호구(내화학 장갑 등) 착용, MSDS가 비치되어 있는가"]]}
 };
+/* [27년~] 품질팀 3정5S — 측정실·검사실·세척실 (세척장은 생산 B·C동에서 품질팀 세척실로 이관) */
+Object.assign(AREA_ITEMS,{
+ "측정실":{
+  "3정":[
+   ["정위치","측정기·게이지·시료가 지정 보관함(위치 표시)에 보관되는가"],
+   ["정품","검교정 유효기간 내 측정기만 사용하고, 기한 경과·불합격 측정기는 격리·식별되는가"],
+   ["정량","측정 대기·완료 시료가 구분되고 지정 수량을 넘지 않는가"]],
+  "5S":[
+   ["정리","사용하지 않는 시료·불용 측정기·폐자재가 방치되어 있지 않은가"],
+   ["정돈","측정기 식별표(관리번호·검교정 유효일)가 부착되고 측정 작업표준이 비치되어 있는가"],
+   ["청소","정반·측정기·측정대에 먼지·유분·이물이 없는가"],
+   ["청결","측정실 온습도 기준이 유지·기록되고 진동·직사광선 영향이 없는가"],
+   ["습관화","측정 전 영점 확인·장갑 착용 등 측정 수칙을 지키고 측정 후 제자리 보관하는가"]]},
+ "검사실":{
+  "3정":[
+   ["정위치","검사 대기품·합격품·불합격품이 구분된 지정 위치에 보관되는가"],
+   ["정품","검사대에 해당 품번의 검사기준서·한도견본·게이지만 있는가(타품번 혼입 없음)"],
+   ["정량","검사 대기품 적재수량·적재높이 기준을 지키는가"]],
+  "5S":[
+   ["정리","판정 끝난 제품·불량품이 방치되지 않고 즉시 이동(불량품 격리함)되는가"],
+   ["정돈","한도견본·검사기준서가 최신본으로 지정 위치에 비치되어 있는가"],
+   ["청소","검사대·조명·확대경이 깨끗한가"],
+   ["청결","검사대 조도 기준이 유지되고 이물·유분이 없는가"],
+   ["습관화","검사 후 합격 식별표 부착·검사 기록 즉시 입력을 지키는가"]]},
+ "세척실":{
+  "3정":[
+   ["정위치","세척 전 제품과 세척 후 제품이 구분된 위치에 보관되는가"],
+   ["정품","지정된 세척액·용기만 사용하는가(오사용 없음)"],
+   ["정량","세척조 액위·세척액 투입량 기준을 지키는가"],
+   ["적재","세척 전·후 제품 적재함이 적재기준(높이·단수) 이하로 놓여 낙하·전도 우려가 없는가"]],
+  "5S":[
+   ["정리","사용 후 용기·불용품이 방치되어 있지 않은가"],
+   ["정돈","세척일지·점검표가 비치되고 기록되어 있는가"],
+   ["청소","세척조 청소주기(1회/월)를 지키고 세척조 상태가 양호한가"],
+   ["청결","바닥 누유·세척액 비산이 없는가"],
+   ["습관화","보호구(내화학 장갑 등) 착용, MSDS가 비치되어 있는가"]]}
+});
 const DEFAULT_ITEMS={
  "3정":[
   ["정위치","자재·공구가 지정 위치에 보관되어 있는가"],
@@ -822,12 +860,18 @@ function itemsFor(area,mon){ const IT=AREA_ITEMS[area]||DEFAULT_ITEMS;
  if(!mon){ try{ mon=document.getElementById('selMonth').value; }catch(e){ mon=''; } }
  const o={}; for(const g in IT) o[g]=IT[g].filter(x=>!x[2]||!mon||mon>=x[2]); return o; }
 const DEF_AREAS=["프레스 작업장","금형 보관장","자재 창고(코일)","세척장"];
-const BLDGS=["B동","C동"];
+const BLDGS=["B동","C동","품질팀"];
+const QA_AREAS=["측정실","검사실","세척실"];
+const BLDG_FROM={"품질팀":"2027-01"};        // 점검 시작월 (그 이전 달은 해당 없음)
+const AREA_UNTIL={"세척장":"2026-12"};        // 생산 세척장 → 27년부터 품질팀 세척실로 이관
+function defAreas(b){ return b==='품질팀'?[...QA_AREAS]:[...DEF_AREAS]; }
+function curMon(){ try{ return document.getElementById('selMonth').value||''; }catch(e){ return ''; } }
+function bldgOn(b,mon){ mon=mon||curMon(); return !BLDG_FROM[b]||!mon||mon>=BLDG_FROM[b]; }
 var CUR_B="B동";
 
 var DB=null;
 function blank(){ return {v:2, year:new Date().getFullYear(),
-  bldgAreas:{"B동":[...DEF_AREAS],"C동":[...DEF_AREAS]}, months:{}, issues:[]}; }
+  bldgAreas:{"B동":[...DEF_AREAS],"C동":[...DEF_AREAS],"품질팀":[...QA_AREAS]}, months:{}, issues:[]}; }
 function load(){ try{ const s=localStorage.getItem(LS_KEY); DB=s?JSON.parse(s):blank(); }catch(e){ DB=blank(); }
   // v1 -> v2 마이그레이션 (기존 단일 데이터는 B동으로)
   if(!DB.v||DB.v<2){
@@ -837,7 +881,7 @@ function load(){ try{ const s=localStorage.getItem(LS_KEY); DB=s?JSON.parse(s):b
     (old.issues||[]).forEach(x=>{ x.bldg=x.bldg||"B동"; DB.issues.push(x); });
   }
   if(!DB.bldgAreas) DB.bldgAreas={"B동":[...DEF_AREAS],"C동":[...DEF_AREAS]};
-  BLDGS.forEach(b=>{ if(!DB.bldgAreas[b]||!DB.bldgAreas[b].length) DB.bldgAreas[b]=[...DEF_AREAS]; });
+  BLDGS.forEach(b=>{ if(!DB.bldgAreas[b]||!DB.bldgAreas[b].length) DB.bldgAreas[b]=defAreas(b); });
   if(!DB.months) DB.months={}; if(!DB.issues) DB.issues=[];
   rollYear(); }
 /* [연도 자동 전환] 해가 바뀌면 점검 연도를 올해로 자동 전환 → 1~12월 계획(매월 첫째 주)·알림이 새해 기준으로 표시
@@ -849,7 +893,10 @@ function dataYears(){ const s=new Set([DB.year]);
   Object.keys(DB.months||{}).forEach(k=>{ const y=+monPart(k).slice(0,4); if(y)s.add(y); });
   return [...s].sort((a,b)=>b-a); }
 var VIEW_Y=null;
-function areasOf(b){ return DB.bldgAreas[b||CUR_B]; }
+function areasRaw(b){ b=b||CUR_B; if(!DB.bldgAreas[b]) DB.bldgAreas[b]=defAreas(b); return DB.bldgAreas[b]; }
+/* 그 달에 점검하는 구역 (동 시작월 이전이면 없음, 이관된 구역은 종료월 이후 제외) */
+function areasOf(b,mon){ b=b||CUR_B; mon=mon||curMon(); if(!bldgOn(b,mon)) return [];
+ return areasRaw(b).filter(a=>!AREA_UNTIL[a]||!mon||mon<=AREA_UNTIL[a]); }
 function setBldg(b){ CUR_B=b;
   document.querySelectorAll('.bt').forEach(e=>e.classList.toggle('act',e.dataset.b===b));
   document.getElementById('bldgLabel').textContent=b;
@@ -898,6 +945,7 @@ function renderCheck(){
  } else w.classList.add('hide');
  // 체크표
  const host=document.getElementById('checkArea'); host.innerHTML='';
+ if(!bldgOn(CUR_B)){ host.innerHTML=`<div class="card" style="text-align:center;color:var(--mut);padding:30px">🔬 <b>${CUR_B}</b> 3정5S 점검은 <b>${BLDG_FROM[CUR_B].slice(0,4)}년 ${+BLDG_FROM[CUR_B].slice(5)}월</b>부터 실시합니다.<br>점검 월을 ${BLDG_FROM[CUR_B].slice(0,4)}년으로 바꿔 주세요.</div>`; w.classList.add('hide'); refreshDone(); return; }
  areasOf().forEach(area=>{
   const card=document.createElement('div'); card.className='card';
   const IT=itemsFor(area);
@@ -1010,34 +1058,35 @@ function issueRecheck(i){ const x=DB.issues[i];
  x.status='재확인완료'; x.recheck=new Date().toLocaleDateString('ko-KR',{timeZone:TZ}); persist(); renderIssues(); toast('재확인 완료로 종결'); }
 
 /* ============ 연간 현황 ============ */
+const BCOL={'B동':'#dfe9f8','C동':'#e8f2e6','품질팀':'#f3e8fb'};
 function renderYear(){ const ys=dataYears(); if(!VIEW_Y||!ys.includes(VIEW_Y)) VIEW_Y=DB.year; const y=VIEW_Y;
- document.getElementById('yearLabel').innerHTML=`<select onchange="VIEW_Y=+this.value;renderYear()" style="font-size:13px;padding:2px 4px">${ys.map(v=>`<option value="${v}"${v===y?' selected':''}>${v}년</option>`).join('')}</select> · 매월 첫째 주 · B동/C동`;
- const K=kstNow();
- let doneB=0,doneC=0,openB=0,openC=0,nGen=0;
+ const bl=BLDGS.filter(b=>bldgOn(b,`${y}-12`));
+ document.getElementById('yearLabel').innerHTML=`<select onchange="VIEW_Y=+this.value;renderYear()" style="font-size:13px;padding:2px 4px">${ys.map(v=>`<option value="${v}"${v===y?' selected':''}>${v}년</option>`).join('')}</select> · 매월 첫째 주 · ${bl.join('/')}`;
+ const K=kstNow(); const done={}, open={}, tot={}; let nGen=0; bl.forEach(b=>{done[b]=0;open[b]=0;tot[b]=0;});
  /* 지적 건수는 선택한 연도의 점검월 기준으로 집계 */
  const yIss=DB.issues.filter(x=>String(x.month||'').startsWith(y+'-'));
  const real=yIss.filter(x=>!x.auto), iss=real.length, fin=real.filter(x=>x.status==='재확인완료').length, autoIss=yIss.length-iss;
- let h2='<tr><th rowspan="2">월</th><th colspan="3" style="background:#dfe9f8">B동</th><th colspan="3" style="background:#e8f2e6">C동</th><th rowspan="2">지적</th></tr>';
- h2+='<tr><th style="background:#dfe9f8">점검일/점검자</th><th style="background:#dfe9f8">완료</th><th style="background:#dfe9f8">관리자</th><th style="background:#e8f2e6">점검일/점검자</th><th style="background:#e8f2e6">완료</th><th style="background:#e8f2e6">관리자</th></tr>';
+ let h2='<tr><th rowspan="2">월</th>'+bl.map(b=>`<th colspan="3" style="background:${BCOL[b]||'#eee'}">${b}</th>`).join('')+'<th rowspan="2">지적</th></tr><tr>';
+ bl.forEach(b=>{ const c=BCOL[b]||'#eee'; h2+=`<th style="background:${c}">점검일/점검자</th><th style="background:${c}">완료</th><th style="background:${c}">관리자</th>`; }); h2+='</tr>';
  for(let m=1;m<=12;m++){ const mk=`${y}-${String(m).padStart(2,'0')}`;
   const isPast=(y<K.y)||(y===K.y&&m<=K.m);
-  const cell=(b)=>{ const r=DB.months[b+'|'+mk];
+  const cell=(b)=>{ if(!bldgOn(b,mk)) return '<td colspan="3" style="color:var(--mut)">해당 없음</td>';
+    tot[b]++; const r=DB.months[b+'|'+mk];
     let st,cls;
     const gen=genOf(b+'|'+mk,r);
-    if(gen){ st=gen==='auto'?'⚠ 자동생성':'⚠ 소급생성'; cls='p-bad'; nGen++; if(isPast){ if(b==='B동')openB++; else openC++; } }
-    else if(r&&r.done){ st='✔ 완료'; cls='p-ok'; if(b==='B동')doneB++; else doneC++; }
-    else if(isPast){ st='미실시'; cls='p-bad'; if(b==='B동')openB++; else openC++; }
+    if(gen){ st=gen==='auto'?'⚠ 자동생성':'⚠ 소급생성'; cls='p-bad'; nGen++; if(isPast) open[b]++; }
+    else if(r&&r.done){ st='✔ 완료'; cls='p-ok'; done[b]++; }
+    else if(isPast){ st='미실시'; cls='p-bad'; open[b]++; }
     else { st='예정'; cls='p-mut'; }
     const dj=r?.date?`${r.date.slice(5)}<br>${r.inspector||''}`:(st==='예정'?`<span style="color:var(--mut);font-size:12px">${m}/1~${m}/7</span>`:'-');
     const mg=gen?'<span class="pill p-bad" title="관리자 확인도 전산이 자동 입력">전산 입력</span>':r?.mgrAt?`<span class="pill p-ok">✍ ${r.mgrAt}</span>`:'-';
     return `<td>${dj}</td><td><span class="pill ${cls}">${st}</span></td><td>${mg}</td>`; };
   const nIss=DB.issues.filter(x=>x.month===mk&&!x.auto).length;
-  h2+=`<tr><td style="font-weight:700">${m}월</td>${cell('B동')}${cell('C동')}<td>${nIss?`<span class="pill p-warn">${nIss}건</span>`:'-'}</td></tr>`; }
+  h2+=`<tr><td style="font-weight:700">${m}월</td>${bl.map(cell).join('')}<td>${nIss?`<span class="pill p-warn">${nIss}건</span>`:'-'}</td></tr>`; }
  document.getElementById('tblYear').innerHTML=h2;
- document.getElementById('yearKpis').innerHTML=`
-  <div class="kpi"><div class="k">B동 완료</div><div class="v" style="color:var(--ok)">${doneB} / 12</div></div>
-  <div class="kpi"><div class="k">C동 완료</div><div class="v" style="color:var(--ok)">${doneC} / 12</div></div>
-  <div class="kpi"><div class="k">미실시(경과)</div><div class="v" style="color:${(openB+openC)?'var(--bad)':'var(--ok)'}">B ${openB} · C ${openC}</div></div>
+ const nOpen=bl.reduce((a,b)=>a+open[b],0);
+ document.getElementById('yearKpis').innerHTML=bl.map(b=>`<div class="kpi"><div class="k">${b} 완료</div><div class="v" style="color:var(--ok)">${done[b]} / ${tot[b]}</div></div>`).join('')+`
+  <div class="kpi"><div class="k">미실시(경과)</div><div class="v" style="color:${nOpen?'var(--bad)':'var(--ok)'}">${bl.map(b=>b.replace('동','')+' '+open[b]).join(' · ')}</div></div>
   <div class="kpi"><div class="k">${y}년 지적 / 종결</div><div class="v" style="color:var(--warn)">${iss}건 / <span style="color:var(--ok)">${fin}건</span></div></div>
   ${nGen||autoIss?`<div class="kpi"><div class="k">전산 생성 (실점검 아님)</div><div class="v" style="color:var(--bad)">점검 ${nGen} · 지적 ${autoIss}</div></div>`:''}`; }
 
@@ -1047,17 +1096,18 @@ function renderYear(){ const ys=dataYears(); if(!VIEW_Y||!ys.includes(VIEW_Y)) V
 function openYearReport(){
  const y=VIEW_Y||DB.year, K=kstNow();
  const E=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const bl=Object.keys(DB.bldgAreas||{'B동':[],'C동':[]});
+ const bl=[...new Set([...BLDGS,...Object.keys(DB.bldgAreas||{})])].filter(b=>bldgOn(b,`${y}-12`));
  const COLS=[['3정','정위치'],['3정','정품'],['3정','정량'],['3정','적재'],['5S','정리'],['5S','정돈'],['5S','청소'],['5S','청결'],['5S','습관화']];
- const st=(b,mk)=>{ const k=b+'|'+mk, r=DB.months[k], g=genOf(k,r);
+ const st=(b,mk)=>{ if(!bldgOn(b,mk)) return {t:'해당 없음',c:'na',r:null};
+   const k=b+'|'+mk, r=DB.months[k], g=genOf(k,r);
    const past=(+mk.slice(0,4)<K.y)||(+mk.slice(0,4)===K.y&&+mk.slice(5)<=K.m);
    if(g) return {t:g==='auto'?'전산 자동생성<br>(실점검 아님)':'전산 소급생성<br>(실점검 근거 없음)',c:'gen',r};
    if(r&&r.done) return {t:'완료',c:'ok',r};
    return {t:past?'미실시':'예정',c:past?'bad':'mut',r}; };
  const MK=Array.from({length:12},(_,i)=>`${y}-${String(i+1).padStart(2,'0')}`);
  let nDone=0,nGen=0,miss=[];
- MK.forEach(mk=>bl.forEach(b=>{ const s=st(b,mk); if(s.c==='ok')nDone++; else if(s.c==='gen'){nGen++;miss.push(b+' '+(+mk.slice(5))+'월(전산생성)');} else miss.push(b+' '+(+mk.slice(5))+'월'+(s.c==='mut'?'(예정)':'')); }));
- const total=MK.length*bl.length;
+ MK.forEach(mk=>bl.forEach(b=>{ const s=st(b,mk); if(s.c==='na')return; if(s.c==='ok')nDone++; else if(s.c==='gen'){nGen++;miss.push(b+' '+(+mk.slice(5))+'월(전산생성)');} else miss.push(b+' '+(+mk.slice(5))+'월'+(s.c==='mut'?'(예정)':'')); }));
+ const total=MK.reduce((a,mk)=>a+bl.filter(b=>bldgOn(b,mk)).length,0);
  if(miss.length && !confirm(`${y}년 ${total}건 중 실점검 완료 ${nDone}건입니다.\n미완료·전산생성 ${miss.length}건: ${miss.slice(0,8).join(', ')}${miss.length>8?' 외':''}\n\n그대로 표시해서 보고서를 만들까요?`)) return;
  const yIss=DB.issues.filter(x=>String(x.month||'').startsWith(y+'-')).sort((a,b)=>String(a.month).localeCompare(String(b.month))||String(a.bldg||'').localeCompare(String(b.bldg||'')));
  const real=yIss.filter(x=>!x.auto);
@@ -1069,12 +1119,12 @@ function openYearReport(){
  // 2) 월별 체크시트
  let sheets='';
  MK.forEach(mk=>{ let pg=`<section class="pg"><h2>${y}년 ${+mk.slice(5)}월 체크시트</h2>`;
-   bl.forEach(b=>{ const s=st(b,mk), r=s.r||{marks:{},notes:{}};
+   bl.forEach(b=>{ const s=st(b,mk), r=s.r||{marks:{},notes:{}}; if(s.c==='na') return;
      pg+=`<div class="bh"><b>${E(b)}</b> · 점검일 ${E(r.date||'-')} · 점검자 ${E(r.inspector||'-')} · 관리자 확인 ${E(s.c==='gen'?'전산 입력':(r.mgrAt?(r.manager||'')+' '+r.mgrAt:'-'))} · <span class="${s.c}">${s.t}</span></div>`;
      if(!s.r||!Object.keys(r.marks||{}).length){ pg+=`<div class="empty">점검 기록 없음</div>`; return; }
      pg+=`<table class="t m"><tr><th rowspan="2">장소</th><th colspan="4">3정</th><th colspan="5">5S</th></tr><tr>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr>`;
      const xs=[];
-     areasOf(b).forEach(a=>{ pg+=`<tr><td class="l">${E(a)}</td>`+COLS.map(([g,n])=>{ const id=`${a}|${g}|${n}`, v=(r.marks||{})[id]||'';
+     areasOf(b,mk).forEach(a=>{ pg+=`<tr><td class="l">${E(a)}</td>`+COLS.map(([g,n])=>{ const id=`${a}|${g}|${n}`, v=(r.marks||{})[id]||'';
        if(v==='X') xs.push({a,n,t:(r.notes||{})[id]||''});
        return `<td class="${v==='X'?'bad':v==='△'?'warn':''}">${E(v||'-')}</td>`; }).join('')+'</tr>'; });
      pg+='</table>';
@@ -1116,13 +1166,13 @@ function openYearReport(){
 /* ============ 설정 ============ */
 function renderAreas(){ const el=document.getElementById('areaList');
  const L2=document.getElementById('bldgLabel2'); if(L2)L2.textContent=CUR_B;
- el.innerHTML=areasOf().map((a,i)=>`<span class="pill p-mut" style="font-size:13px;margin:3px;display:inline-block">${a}
+ el.innerHTML=areasRaw().map((a,i)=>`<span class="pill p-mut" style="font-size:13px;margin:3px;display:inline-block">${a}${AREA_UNTIL[a]?` <small style="color:var(--mut)">(~${AREA_UNTIL[a].replace('-','.')})</small>`:''}
    <b style="cursor:pointer;color:var(--bad)" onclick="delArea(${i})"> ✕</b></span>`).join(''); }
 function addArea(){ const v=document.getElementById('newArea').value.trim();
- if(!v)return; if(areasOf().includes(v)){toast('이미 있는 구역입니다');return;}
- areasOf().push(v); document.getElementById('newArea').value=''; persist(); renderAreas(); renderCheck(); }
-function delArea(i){ if(!confirm(`'${areasOf()[i]}' 구역을 삭제할까요? (기존 기록은 유지)`))return;
- areasOf().splice(i,1); persist(); renderAreas(); renderCheck(); }
+ if(!v)return; if(areasRaw().includes(v)){toast('이미 있는 구역입니다');return;}
+ areasRaw().push(v); document.getElementById('newArea').value=''; persist(); renderAreas(); renderCheck(); }
+function delArea(i){ if(!confirm(`'${areasRaw()[i]}' 구역을 삭제할까요? (기존 기록은 유지)`))return;
+ areasRaw().splice(i,1); persist(); renderAreas(); renderCheck(); }
 
 /* ============ 백업 ============ */
 function exportJson(){ const b=new Blob([JSON.stringify(DB,null,1)],{type:'application/json'});
@@ -1305,7 +1355,7 @@ function redoMonth(){ const k=mkey(), r=mrec(k), g=genOf(k,r); if(!g) return;
 function lastRec(b,mk){ // mk 이전 가장 최근 완료 기록
  const ks=Object.keys(DB.months).filter(k=>k.startsWith(b+'|')&&monPart(k)<mk&&realDone(k)&&DB.months[k].inspector).sort();
  return ks.length?DB.months[ks[ks.length-1]]:null; }
-const DEF_INSP={'B동':'강영태','C동':'유성환'};
+const DEF_INSP={'B동':'강영태','C동':'유성환','품질팀':'품질팀'};
 
 async function ntfyCheckNow(silent){
  if(!NT.on){ if(!silent) toast('NTFY 사용이 꺼져 있습니다'); return; }
@@ -1313,7 +1363,7 @@ async function ntfyCheckNow(silent){
  const K=kstNow(), y=DB.year, m=K.m;
  if(K.y!==y){ if(!silent) toast('현재 연도 데이터가 아닙니다'); return; }
  const mk=`${y}-${p2(m)}`;
- const pend=BLDGS.filter(b=>!realDone(b+'|'+mk));   // 전산 생성 기록은 미점검으로 본다
+ const pend=BLDGS.filter(b=>bldgOn(b,mk)&&!realDone(b+'|'+mk));   // 전산 생성 기록은 미점검으로 본다
  let sent=false;
  // 1) 점검 안내 (지정일~첫째 주, 월 1회)
  if(pend.length && K.d>=NT.day && K.d<=7 && await claim(ntfyKey('notice',mk),0)){
