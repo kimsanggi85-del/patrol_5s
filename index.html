@@ -762,7 +762,8 @@ const AREA_ITEMS={
   "3정":[
    ["정위치","생산 중 코일·제품 파렛트가 지정 구역(구획선) 안에 보관되는가"],
    ["정품","작업대·설비 주변에 해당 공정 부품과 공구만 있는가(타품번 혼입 없음)"],
-   ["정량","파렛트 적재수량·적재높이 기준을 지키는가(과적 없음)"]],
+   ["정량","파렛트 적재수량·적재높이 기준을 지키는가(과적 없음)"],
+   ["적재","설비·작업대 주변 제품이 받침대·가이드 안에 적재기준(높이·단수) 이하로 놓여 낙하 우려가 없는가","2027-01"]],
   "5S":[
    ["정리","사용하지 않는 치공구·폐자재·불용품이 방치되어 있지 않은가"],
    ["정돈","공구·소모품이 위치표시된 자리에 있고 사용 후 제자리 반납되는가"],
@@ -795,7 +796,8 @@ const AREA_ITEMS={
   "3정":[
    ["정위치","세척 전 제품과 세척 후 제품이 구분된 위치에 보관되는가"],
    ["정품","지정된 세척액·용기만 사용하는가(오사용 없음)"],
-   ["정량","세척조 액위·세척액 투입량 기준을 지키는가"]],
+   ["정량","세척조 액위·세척액 투입량 기준을 지키는가"],
+   ["적재","세척 전·후 제품 적재함이 적재기준(높이·단수) 이하로 놓여 낙하·전도 우려가 없는가","2027-01"]],
   "5S":[
    ["정리","사용 후 용기·불용품이 방치되어 있지 않은가"],
    ["정돈","세척일지·점검표가 비치되고 기록되어 있는가"],
@@ -815,7 +817,11 @@ const DEFAULT_ITEMS={
   ["청결","정리·정돈·청소 상태가 유지되고 있는가"],
   ["습관화","보호구 착용·통로 확보 등 기준을 지키고 있는가"]]
 };
-function itemsFor(area){ return AREA_ITEMS[area]||DEFAULT_ITEMS; }
+/* 항목 3번째 값 = 적용 시작월(YYYY-MM). 그 이전 달 점검표에는 표시하지 않음
+   · 「적재」: 현대차·기아 협력사 정성품질 향상 가이드 20차 우수사례 11번(제품 낙하 우려 예방) — 27년 1월부터 */
+function itemsFor(area,mon){ const IT=AREA_ITEMS[area]||DEFAULT_ITEMS;
+ if(!mon){ try{ mon=document.getElementById('selMonth').value; }catch(e){ mon=''; } }
+ const o={}; for(const g in IT) o[g]=IT[g].filter(x=>!x[2]||!mon||mon>=x[2]); return o; }
 const DEF_AREAS=["프레스 작업장","금형 보관장","자재 창고(코일)","세척장"];
 const BLDGS=["B동","C동"];
 var CUR_B="B동";
@@ -1043,7 +1049,7 @@ function openYearReport(){
  const y=VIEW_Y||DB.year, K=kstNow();
  const E=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const bl=Object.keys(DB.bldgAreas||{'B동':[],'C동':[]});
- const COLS=[['3정','정위치'],['3정','정품'],['3정','정량'],['5S','정리'],['5S','정돈'],['5S','청소'],['5S','청결'],['5S','습관화']];
+ const COLS=[['3정','정위치'],['3정','정품'],['3정','정량'],['3정','적재'],['5S','정리'],['5S','정돈'],['5S','청소'],['5S','청결'],['5S','습관화']];
  const st=(b,mk)=>{ const k=b+'|'+mk, r=DB.months[k], g=genOf(k,r);
    const past=(+mk.slice(0,4)<K.y)||(+mk.slice(0,4)===K.y&&+mk.slice(5)<=K.m);
    if(g) return {t:g==='auto'?'전산 자동생성<br>(실점검 아님)':'전산 소급생성<br>(실점검 근거 없음)',c:'gen',r};
@@ -1067,7 +1073,7 @@ function openYearReport(){
    bl.forEach(b=>{ const s=st(b,mk), r=s.r||{marks:{},notes:{}};
      pg+=`<div class="bh"><b>${E(b)}</b> · 점검일 ${E(r.date||'-')} · 점검자 ${E(r.inspector||'-')} · 관리자 확인 ${E(s.c==='gen'?'전산 입력':(r.mgrAt?(r.manager||'')+' '+r.mgrAt:'-'))} · <span class="${s.c}">${s.t}</span></div>`;
      if(!s.r||!Object.keys(r.marks||{}).length){ pg+=`<div class="empty">점검 기록 없음</div>`; return; }
-     pg+=`<table class="t m"><tr><th rowspan="2">장소</th><th colspan="3">3정</th><th colspan="5">5S</th></tr><tr>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr>`;
+     pg+=`<table class="t m"><tr><th rowspan="2">장소</th><th colspan="4">3정</th><th colspan="5">5S</th></tr><tr>${COLS.map(c=>`<th>${c[1]}</th>`).join('')}</tr>`;
      const xs=[];
      areasOf(b).forEach(a=>{ pg+=`<tr><td class="l">${E(a)}</td>`+COLS.map(([g,n])=>{ const id=`${a}|${g}|${n}`, v=(r.marks||{})[id]||'';
        if(v==='X') xs.push({a,n,t:(r.notes||{})[id]||''});
