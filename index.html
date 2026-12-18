@@ -1355,7 +1355,7 @@ function redoMonth(){ const k=mkey(), r=mrec(k), g=genOf(k,r); if(!g) return;
 function lastRec(b,mk){ // mk 이전 가장 최근 완료 기록
  const ks=Object.keys(DB.months).filter(k=>k.startsWith(b+'|')&&monPart(k)<mk&&realDone(k)&&DB.months[k].inspector).sort();
  return ks.length?DB.months[ks[ks.length-1]]:null; }
-const DEF_INSP={'B동':'강영태','C동':'유성환','품질팀':'품질팀'};
+const DEF_INSP={'B동':'강영태','C동':'유성환','품질팀':'김상기'};
 
 async function ntfyCheckNow(silent){
  if(!NT.on){ if(!silent) toast('NTFY 사용이 꺼져 있습니다'); return; }
